@@ -1,17 +1,25 @@
-import streamlit as st
-from core.threat_analyzer import analyze_indicator
-from data.demo_scenarios import SCENARIOS
 
-st.set_page_config(page_title="BANK-SENTINEL ANSI", page_icon="🛡️", layout="wide")
+import streamlit as st
+from threat_analyzer import analyze_indicator
+from demo_scenarios import SCENARIOS
+
+st.set_page_config(
+    page_title="BANK-SENTINEL ANSI",
+    page_icon="🛡️",
+    layout="wide"
+)
 
 if "lang" not in st.session_state:
     st.session_state.lang = "ar"
+
 if "events" not in st.session_state:
     st.session_state.events = []
+
 if "reviewed_memory" not in st.session_state:
     st.session_state.reviewed_memory = []
 
 LANG = st.session_state.lang
+
 TEXT = {
     "ar": {
         "title": "BANK-SENTINEL ANSI",
@@ -75,8 +83,10 @@ TEXT = {
     }
 }
 
+
 def t(key):
     return TEXT[LANG][key]
+
 
 with st.sidebar:
     st.selectbox(
@@ -84,68 +94,176 @@ with st.sidebar:
         options=["العربية", "English"],
         index=0 if LANG == "ar" else 1,
         key="language_picker",
-        on_change=lambda: setattr(st.session_state, "lang", "ar" if st.session_state.language_picker == "العربية" else "en")
+        on_change=lambda: setattr(
+            st.session_state,
+            "lang",
+            "ar" if st.session_state.language_picker == "العربية" else "en"
+        )
     )
-    page = st.radio(t("dashboard"), [t("threat"), t("memory")])
+
+    page = st.radio(
+        t("dashboard"),
+        [t("threat"), t("memory")]
+    )
+
 
 st.title("🛡️ " + t("title"))
 st.caption(t("subtitle"))
 st.warning(t("demo"))
 
+
 if page == t("threat"):
+
     st.subheader(t("threat"))
-    names = [s["name_ar"] if LANG == "ar" else s["name_en"] for s in SCENARIOS]
-    selected = st.selectbox(t("scenario"), range(len(SCENARIOS)), format_func=lambda i: names[i])
+
+    names = [
+        s["name_ar"] if LANG == "ar" else s["name_en"]
+        for s in SCENARIOS
+    ]
+
+    selected = st.selectbox(
+        t("scenario"),
+        range(len(SCENARIOS)),
+        format_func=lambda i: names[i]
+    )
+
     scenario = SCENARIOS[selected]
 
     left, right = st.columns(2)
+
     with left:
         st.markdown("**" + t("evidence") + "**")
-        evidence = scenario["evidence_ar"] if LANG == "ar" else scenario["evidence_en"]
+
+        evidence = (
+            scenario["evidence_ar"]
+            if LANG == "ar"
+            else scenario["evidence_en"]
+        )
+
         for item in evidence:
             st.write("• " + item)
+
     with right:
-        st.markdown("**" + ("وصف السيناريو" if LANG == "ar" else "Scenario description") + "**")
-        st.write(scenario["description_ar"] if LANG == "ar" else scenario["description_en"])
+        st.markdown(
+            "**" + ("وصف السيناريو" if LANG == "ar" else "Scenario description") + "**"
+        )
+
+        st.write(
+            scenario["description_ar"]
+            if LANG == "ar"
+            else scenario["description_en"]
+        )
 
     if st.button(t("run"), type="primary", use_container_width=True):
+
         result = analyze_indicator(scenario)
+
         st.session_state.current_result = result
         st.session_state.current_scenario = selected
-        st.session_state.events.append({"scenario_id": scenario["id"], "score": result["score"]})
+
+        st.session_state.events.append({
+            "scenario_id": scenario["id"],
+            "score": result["score"]
+        })
 
     if "current_result" in st.session_state:
+
         result = st.session_state.current_result
+
         st.divider()
         st.subheader(t("result"))
+
         level_key = result["level"]
         level = t(level_key)
+
         c1, c2 = st.columns(2)
-        c1.metric(t("score"), f'{result["score"]}/100')
-        c2.metric(t("risk"), level)
+
+        c1.metric(
+            t("score"),
+            f'{result["score"]}/100'
+        )
+
+        c2.metric(
+            t("risk"),
+            level
+        )
+
         st.markdown("**" + t("reason") + "**")
-        for reason in (result["reasons_ar"] if LANG == "ar" else result["reasons_en"]):
+
+        reasons = (
+            result["reasons_ar"]
+            if LANG == "ar"
+            else result["reasons_en"]
+        )
+
+        for reason in reasons:
             st.write("• " + reason)
+
         st.markdown("**" + t("recommendation") + "**")
-        st.info(result["recommendation_ar"] if LANG == "ar" else result["recommendation_en"])
+
+        st.info(
+            result["recommendation_ar"]
+            if LANG == "ar"
+            else result["recommendation_en"]
+        )
+
         st.subheader(t("review"))
-        outcome = st.radio(t("outcome"), [t("confirmed"), t("false"), t("uncertain")], horizontal=True)
+
+        outcome = st.radio(
+            t("outcome"),
+            [
+                t("confirmed"),
+                t("false"),
+                t("uncertain")
+            ],
+            horizontal=True
+        )
+
         if st.button(t("mark")):
+
             st.session_state.reviewed_memory.append({
-                "scenario_id": SCENARIOS[st.session_state.current_scenario]["id"],
+                "scenario_id": SCENARIOS[
+                    st.session_state.current_scenario
+                ]["id"],
                 "score": result["score"],
                 "outcome": outcome
             })
+
             st.success(t("saved"))
 
 else:
+
     st.subheader(t("memory"))
-    st.metric(t("events"), len(st.session_state.events))
-    st.metric(t("memory_count"), len(st.session_state.reviewed_memory))
+
+    st.metric(
+        t("events"),
+        len(st.session_state.events)
+    )
+
+    st.metric(
+        t("memory_count"),
+        len(st.session_state.reviewed_memory)
+    )
+
     if st.session_state.reviewed_memory:
-        st.dataframe(st.session_state.reviewed_memory, use_container_width=True)
+
+        st.dataframe(
+            st.session_state.reviewed_memory,
+            use_container_width=True
+        )
+
     else:
-        st.info("لا توجد مراجعات مسجلة بعد." if LANG == "ar" else "No human reviews recorded yet.")
+
+        st.info(
+            "لا توجد مراجعات مسجلة بعد."
+            if LANG == "ar"
+            else "No human reviews recorded yet."
+        )
+
 
 st.divider()
-st.caption("BANK-SENTINEL ANSI 1.0 | Prototype build | Human review required")
+
+st.caption(
+    "BANK-SENTINEL ANSI 1.0 | Prototype build | Human review required"
+)
+
