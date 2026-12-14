@@ -1,7 +1,13 @@
 
 import streamlit as st
+
 from threat_analyzer import analyze_indicator
 from demo_scenarios import SCENARIOS
+
+
+# ---------------------------------
+# Page configuration
+# ---------------------------------
 
 st.set_page_config(
     page_title="BANK-SENTINEL ANSI",
@@ -9,8 +15,10 @@ st.set_page_config(
     layout="wide"
 )
 
-if "lang" not in st.session_state:
-    st.session_state.lang = "ar"
+
+# ---------------------------------
+# Session memory
+# ---------------------------------
 
 if "events" not in st.session_state:
     st.session_state.events = []
@@ -18,14 +26,43 @@ if "events" not in st.session_state:
 if "reviewed_memory" not in st.session_state:
     st.session_state.reviewed_memory = []
 
+if "current_result" not in st.session_state:
+    st.session_state.current_result = None
+
+if "current_scenario" not in st.session_state:
+    st.session_state.current_scenario = None
+
+
+# ---------------------------------
+# Language selection
+# ---------------------------------
+
+if "lang" not in st.session_state:
+    st.session_state.lang = "ar"
+
+with st.sidebar:
+    language = st.selectbox(
+        "لغة الواجهة / Interface Language",
+        ["العربية", "English"],
+        index=0 if st.session_state.lang == "ar" else 1
+    )
+
+    st.session_state.lang = (
+        "ar" if language == "العربية" else "en"
+    )
+
 LANG = st.session_state.lang
+
+
+# ---------------------------------
+# Interface translations
+# ---------------------------------
 
 TEXT = {
     "ar": {
         "title": "BANK-SENTINEL ANSI",
         "subtitle": "منصة تجريبية للاستخبارات الأمنية والمرونة المصرفية",
         "demo": "نموذج تجريبي ببيانات اصطناعية فقط. لا يتصل ببنك حقيقي ولا يراقب معاملات فعلية.",
-        "language": "لغة الواجهة",
         "dashboard": "لوحة التحكم",
         "threat": "استخبارات التهديدات",
         "memory": "ذاكرة ANSI",
@@ -50,12 +87,14 @@ TEXT = {
         "low": "منخفض",
         "medium": "متوسط",
         "high": "مرتفع",
+        "description": "وصف السيناريو",
+        "empty": "لا توجد مراجعات مسجلة بعد."
     },
+
     "en": {
         "title": "BANK-SENTINEL ANSI",
         "subtitle": "Experimental Banking Threat Intelligence & Resilience Platform",
         "demo": "Synthetic-data demo only. It does not connect to a real bank or monitor real transactions.",
-        "language": "Interface language",
         "dashboard": "Dashboard",
         "threat": "Threat Intelligence",
         "memory": "ANSI Memory",
@@ -80,6 +119,8 @@ TEXT = {
         "low": "Low",
         "medium": "Medium",
         "high": "High",
+        "description": "Scenario description",
+        "empty": "No human reviews recorded yet."
     }
 }
 
@@ -88,35 +129,36 @@ def t(key):
     return TEXT[LANG][key]
 
 
-with st.sidebar:
-    st.selectbox(
-        t("language"),
-        options=["العربية", "English"],
-        index=0 if LANG == "ar" else 1,
-        key="language_picker",
-        on_change=lambda: setattr(
-            st.session_state,
-            "lang",
-            "ar" if st.session_state.language_picker == "العربية" else "en"
-        )
-    )
-
-    page = st.radio(
-        t("dashboard"),
-        [t("threat"), t("memory")]
-    )
-
+# ---------------------------------
+# Main interface
+# ---------------------------------
 
 st.title("🛡️ " + t("title"))
+
 st.caption(t("subtitle"))
+
 st.warning(t("demo"))
 
+
+# ---------------------------------
+# Navigation
+# ---------------------------------
+
+page = st.sidebar.radio(
+    t("dashboard"),
+    [t("threat"), t("memory")]
+)
+
+
+# ---------------------------------
+# Threat Intelligence
+# ---------------------------------
 
 if page == t("threat"):
 
     st.subheader(t("threat"))
 
-    names = [
+    scenario_names = [
         s["name_ar"] if LANG == "ar" else s["name_en"]
         for s in SCENARIOS
     ]
@@ -124,7 +166,7 @@ if page == t("threat"):
     selected = st.selectbox(
         t("scenario"),
         range(len(SCENARIOS)),
-        format_func=lambda i: names[i]
+        format_func=lambda i: scenario_names[i]
     )
 
     scenario = SCENARIOS[selected]
@@ -132,7 +174,7 @@ if page == t("threat"):
     left, right = st.columns(2)
 
     with left:
-        st.markdown("**" + t("evidence") + "**")
+        st.markdown("### " + t("evidence"))
 
         evidence = (
             scenario["evidence_ar"]
@@ -144,17 +186,21 @@ if page == t("threat"):
             st.write("• " + item)
 
     with right:
-        st.markdown(
-            "**" + ("وصف السيناريو" if LANG == "ar" else "Scenario description") + "**"
-        )
+        st.markdown("### " + t("description"))
 
-        st.write(
+        description = (
             scenario["description_ar"]
             if LANG == "ar"
             else scenario["description_en"]
         )
 
-    if st.button(t("run"), type="primary", use_container_width=True):
+        st.write(description)
+
+    if st.button(
+        t("run"),
+        type="primary",
+        use_container_width=True
+    ):
 
         result = analyze_indicator(scenario)
 
@@ -166,29 +212,32 @@ if page == t("threat"):
             "score": result["score"]
         })
 
-    if "current_result" in st.session_state:
+    # Display analysis result
+
+    if st.session_state.current_result is not None:
 
         result = st.session_state.current_result
 
         st.divider()
+
         st.subheader(t("result"))
 
         level_key = result["level"]
         level = t(level_key)
 
-        c1, c2 = st.columns(2)
+        col1, col2 = st.columns(2)
 
-        c1.metric(
+        col1.metric(
             t("score"),
             f'{result["score"]}/100'
         )
 
-        c2.metric(
+        col2.metric(
             t("risk"),
             level
         )
 
-        st.markdown("**" + t("reason") + "**")
+        st.markdown("### " + t("reason"))
 
         reasons = (
             result["reasons_ar"]
@@ -199,48 +248,69 @@ if page == t("threat"):
         for reason in reasons:
             st.write("• " + reason)
 
-        st.markdown("**" + t("recommendation") + "**")
+        st.markdown("### " + t("recommendation"))
 
-        st.info(
+        recommendation = (
             result["recommendation_ar"]
             if LANG == "ar"
             else result["recommendation_en"]
         )
 
+        st.info(recommendation)
+
+        # Human review
+
+        st.divider()
+
         st.subheader(t("review"))
+
+        outcomes = [
+            t("confirmed"),
+            t("false"),
+            t("uncertain")
+        ]
 
         outcome = st.radio(
             t("outcome"),
-            [
-                t("confirmed"),
-                t("false"),
-                t("uncertain")
-            ],
+            outcomes,
             horizontal=True
         )
 
         if st.button(t("mark")):
 
-            st.session_state.reviewed_memory.append({
+            memory_entry = {
                 "scenario_id": SCENARIOS[
                     st.session_state.current_scenario
                 ]["id"],
+
                 "score": result["score"],
+
                 "outcome": outcome
-            })
+            }
+
+            st.session_state.reviewed_memory.append(
+                memory_entry
+            )
 
             st.success(t("saved"))
+
+
+# ---------------------------------
+# ANSI Memory
+# ---------------------------------
 
 else:
 
     st.subheader(t("memory"))
 
-    st.metric(
+    col1, col2 = st.columns(2)
+
+    col1.metric(
         t("events"),
         len(st.session_state.events)
     )
 
-    st.metric(
+    col2.metric(
         t("memory_count"),
         len(st.session_state.reviewed_memory)
     )
@@ -254,16 +324,15 @@ else:
 
     else:
 
-        st.info(
-            "لا توجد مراجعات مسجلة بعد."
-            if LANG == "ar"
-            else "No human reviews recorded yet."
-        )
+        st.info(t("empty"))
 
+
+# ---------------------------------
+# Footer
+# ---------------------------------
 
 st.divider()
 
 st.caption(
     "BANK-SENTINEL ANSI 1.0 | Prototype build | Human review required"
 )
-
